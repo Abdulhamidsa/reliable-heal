@@ -9,6 +9,7 @@
   "main": "./dist/index.js",
   "scripts": {
     "test": "playwright test",
+    "demo": "node demo-app/server.mjs",
     "build": "tsc",
     "typecheck": "tsc --noEmit",
     "test:ui": "playwright test --ui"

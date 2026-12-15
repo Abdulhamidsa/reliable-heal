@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Reliable Heal Cart Demo</title>
+  <link rel="stylesheet" href="/style.css" />
+</head>
+
+<body>
+  <main class="cart-shell">
+    <header class="cart-header">
+      <p class="eyebrow">Reliable Heal demo</p>
+      <h1>Your shopping cart</h1>
+      <p class="variant" id="variant-label"></p>
+    </header>
+
+    <section class="cart-card" aria-labelledby="cart-title">
+      <div class="cart-item">
+        <div class="product-mark" aria-hidden="true">RH</div>
+        <div>
+          <h2 id="cart-title">Everyday essentials</h2>
+          <p>One practical bundle for your next adventure.</p>
+        </div>
+        <strong>$48.00</strong>
+      </div>
+
+      <div class="cart-total">
+        <span>Total</span>
+        <strong>$48.00</strong>
+      </div>
+
+      <div class="cart-actions" aria-label="Cart actions">
+        <button id="continue-shopping" data-action="continue" type="button">
+          Continue Shopping
+        </button>
+        <button id="save-cart" data-action="save" type="button">
+          Save Cart
+        </button>
+        <div id="checkout-slot"></div>
+      </div>
+
+      <p class="status" id="status" role="status" aria-live="polite">
+        Cart ready for checkout.
+      </p>
+    </section>
+  </main>
+  <script src="/scenarios.js"></script>
+  <script src="/app.js" defer></script>
+</body>
+
+</html>
