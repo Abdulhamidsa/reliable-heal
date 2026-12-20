@@ -28,6 +28,7 @@ test("recovers a renamed checkout button from its stored fingerprint", async ({ 
   await page.setContent(`
     <button id="checkout">Checkout</button>
     <p id="status">Cart ready</p>
+
     <script>
       document.querySelector("#checkout").addEventListener("click", () => {
         document.querySelector("#status").textContent = "Checkout opened";
@@ -35,14 +36,38 @@ test("recovers a renamed checkout button from its stored fingerprint", async ({ 
     </script>
   `);
 
-  const checkout = page.getByRole("button", { name: "Checkout", exact: true });
-  await healingClick({ key: "renamed-checkout", locator: checkout });
+  const checkout = page.getByRole("button", {
+    name: "Checkout",
+    exact: true,
+  });
+
+  const status = page.locator("#status");
+
+  await healingClick({
+    key: "renamed-checkout",
+    locator: checkout,
+  });
+
+  await expect(status).toHaveText("Checkout opened");
+
+  // Reset the status to verify the recovered click independently.
+  await status.evaluate((element) => {
+    element.textContent = "Cart ready";
+  });
+
   await page.locator("#checkout").evaluate((button) => {
     button.textContent = "Complete purchase";
   });
 
-  await healingClick({ key: "renamed-checkout", locator: checkout });
-  await expect(page.locator("#status")).toHaveText("Checkout opened");
+  await expect(status).toHaveText("Cart ready");
+  await expect(checkout).toHaveCount(0);
+
+  await healingClick({
+    key: "renamed-checkout",
+    locator: checkout,
+  });
+
+  await expect(status).toHaveText("Checkout opened");
 });
 
 test("does not choose between ambiguous candidates", async ({ page }) => {
