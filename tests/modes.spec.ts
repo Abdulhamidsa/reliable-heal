@@ -2,15 +2,7 @@ import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
 import { test, expect } from "@playwright/test";
 import { healingClick, type HealingMode } from "../src/index.js";
-import {
-  experimentOutcomes,
-  mutationScenarioIds,
-  originalCheckoutLocator,
-  readScenario,
-  readSelection,
-  type ExperimentOutcome,
-  type GroundTruth,
-} from "./helpers/experiment.js";
+import { experimentOutcomes, mutationScenarioIds, originalCheckoutLocator, readScenario, readSelection, type ExperimentOutcome, type GroundTruth } from "./helpers/experiment.js";
 
 type ModeDecision = {
   source: "direct" | "plain" | "recovery";
@@ -52,7 +44,10 @@ function captureDecision(key: string): {
     const message = args.join(" ");
     if (message.startsWith(prefix)) {
       const fields = Object.fromEntries(
-        message.slice(prefix.length).split(" ").map((field) => field.split("=")),
+        message
+          .slice(prefix.length)
+          .split(" ")
+          .map((field) => field.split("=")),
       );
       decision = {
         source: fields.source as ModeDecision["source"],
@@ -73,16 +68,8 @@ function captureDecision(key: string): {
   };
 }
 
-function classifyOutcome(
-  mode: HealingMode,
-  groundTruth: GroundTruth,
-  selectedTarget: string | null,
-  error: string | undefined,
-): ExperimentOutcome {
-  const expectedNoSelectionError =
-    !error ||
-    error.includes("Could not recover action") ||
-    mode === "plain";
+function classifyOutcome(mode: HealingMode, groundTruth: GroundTruth, selectedTarget: string | null, error: string | undefined): ExperimentOutcome {
+  const expectedNoSelectionError = !error || error.includes("Could not recover action") || mode === "plain";
   if (error && !expectedNoSelectionError) {
     return "unexpected-error";
   }

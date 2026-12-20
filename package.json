@@ -11,7 +11,7 @@
     "test": "playwright test",
     "demo": "node demo-app/server.mjs",
     "build": "tsc",
-    "typecheck": "tsc --noEmit",
+    "typecheck": "tsc --noEmit && tsc -p tests/tsconfig.json",
     "test:ui": "playwright test --ui"
   },
   "keywords": [],
@@ -20,7 +20,7 @@
   "type": "module",
   "devDependencies": {
     "@playwright/test": "^1.63.0",
-    "@types/node": "^26.5.0",
+    "@types/node": "^26.6.12",
     "typescript": "^7.0.2"
   },
   "types": "./dist/index.d.ts"
