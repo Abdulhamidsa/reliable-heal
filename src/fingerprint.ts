@@ -34,7 +34,10 @@ export function scoreFingerprintSimilarity(
     score += 0.2;
     reasons.push("role matches");
   }
-  if (original.accessibleName && normalize(original.accessibleName) === normalize(candidate.accessibleName)) {
+  if (
+    original.accessibleName &&
+    normalize(original.accessibleName) === normalize(candidate.accessibleName)
+  ) {
     score += 0.3;
     reasons.push("accessible name matches");
   } else if (
@@ -61,7 +64,6 @@ export function scoreFingerprintSimilarity(
 }
 
 export function fingerprintElement(element: Element): ElementFingerprint {
-  const htmlElement = element as HTMLElement;
   const tagName = element.tagName.toLowerCase();
   const role = element.getAttribute("role") ??
     (tagName === "button" ? "button" : tagName === "a" ? "link" : undefined);
@@ -80,7 +82,7 @@ export function fingerprintElement(element: Element): ElementFingerprint {
     text,
     id: element.id || undefined,
     testId: element.getAttribute("data-testid") ?? undefined,
-    name: htmlElement.getAttribute("name") ?? undefined,
+    name: element.getAttribute("name") ?? undefined,
   };
 }
 

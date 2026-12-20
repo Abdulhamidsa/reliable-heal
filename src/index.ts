@@ -74,8 +74,7 @@ export async function healingClick({
   const mode = requestedMode ?? "confidence-gated";
   const scoreGate = minimumScore ?? threshold ?? DEFAULT_THRESHOLD;
 
-  // Counting is deliberately outside a click error handler. A present element
-  // that is disabled, covered, or otherwise unclickable must keep its Playwright error.
+  // Only a missing locator can trigger recovery. Present targets keep Playwright's click errors.
   if ((await locator.count()) > 0) {
     const observed = await readFingerprint(locator);
     fingerprints.set(key, fingerprint ?? observed);
@@ -124,7 +123,9 @@ export async function healingClick({
 
   if (!decision.candidate) {
     const legacyError =
-      requestedMode === undefined && minimumScore === undefined && minimumMargin === DEFAULT_MINIMUM_MARGIN;
+      requestedMode === undefined &&
+      minimumScore === undefined &&
+      minimumMargin === DEFAULT_MINIMUM_MARGIN;
     throw new Error(
       legacyError
         ? `[reliable-heal] Could not recover action "${key}": no unique candidate met similarity threshold ${scoreGate}.`

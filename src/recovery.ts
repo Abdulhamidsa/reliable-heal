@@ -30,9 +30,9 @@ export async function rankCandidates(
   original: ElementFingerprint,
 ): Promise<RankedCandidate[]> {
   const candidates = locator.page().locator(interactiveSelector);
+  // evaluateAll runs in the browser without access to imports. Keep this in sync with fingerprintElement.
   const candidateFingerprints = await candidates.evaluateAll((elements) =>
     elements.map((element) => {
-      const htmlElement = element as HTMLElement;
       const tagName = element.tagName.toLowerCase();
       const role = element.getAttribute("role") ??
         (tagName === "button" ? "button" : tagName === "a" ? "link" : undefined);
@@ -51,7 +51,7 @@ export async function rankCandidates(
         text,
         id: element.id || undefined,
         testId: element.getAttribute("data-testid") ?? undefined,
-        name: htmlElement.getAttribute("name") ?? undefined,
+        name: element.getAttribute("name") ?? undefined,
       };
     }),
   );
@@ -114,8 +114,7 @@ export function selectCandidate(
     };
   }
 
-  // A zero default preserves the original strict tie rejection. Positive
-  // margins use the same strict comparison: a candidate must exceed the gate.
+  // The margin must strictly exceed the gate so a zero gate still rejects ties.
   if (second && margin !== null && margin <= minimumMargin) {
     return {
       bestScore,
@@ -136,8 +135,7 @@ export function selectCandidate(
   };
 }
 
-// Retain the previous internal helper for callers that used the source module
-// directly; it now delegates to the shared ranker and legacy gated policy.
+// Retained for callers that import the original helper directly.
 export async function recoverCandidate(
   locator: Locator,
   original: ElementFingerprint,

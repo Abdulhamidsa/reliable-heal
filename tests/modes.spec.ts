@@ -1,18 +1,16 @@
 import { mkdir, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import { healingClick, type HealingMode } from "../src/index.js";
-
-type GroundTruth = {
-  validReplacementExists: boolean;
-  intendedTargetId: string | null;
-};
-
-type ScenarioMetadata = {
-  id: string;
-  locatorStrategy?: "id" | "role";
-  groundTruth: GroundTruth;
-};
+import {
+  experimentOutcomes,
+  mutationScenarioIds,
+  originalCheckoutLocator,
+  readScenario,
+  readSelection,
+  type ExperimentOutcome,
+  type GroundTruth,
+} from "./helpers/experiment.js";
 
 type ModeDecision = {
   source: "direct" | "plain" | "recovery";
@@ -35,36 +33,9 @@ type ModeRecord = {
   margin: number | null;
   ambiguous: boolean;
   runtimeMs: number;
-  outcome: "correct-repair" | "incorrect-repair" | "missed-repair" | "correct-abstention" | "unexpected-error";
+  outcome: ExperimentOutcome;
   error?: string;
 };
-
-const mutationScenarioIds = [
-  "text-only",
-  "id-only",
-  "combined-id-text",
-  "dom-restructuring",
-  "misleading-similar",
-  "duplicate-similar-attributes",
-  "incorrect-action-decoy",
-  "missing-target",
-  "accessibility-change",
-  "combined-mutations",
-];
-
-async function readScenario(page: Page, scenarioId: string): Promise<ScenarioMetadata> {
-  return page.evaluate((id: string) => {
-    const allScenarios = (globalThis as typeof globalThis & {
-      RELIABLE_HEAL_SCENARIOS: Record<string, ScenarioMetadata>;
-    }).RELIABLE_HEAL_SCENARIOS;
-    const scenario = allScenarios[id];
-    return {
-      id: scenario.id,
-      locatorStrategy: scenario.locatorStrategy || "role",
-      groundTruth: scenario.groundTruth,
-    };
-  }, scenarioId);
-}
 
 function parseNumber(value: string | undefined): number | null {
   return !value || value === "none" ? null : Number(value);
@@ -107,7 +78,7 @@ function classifyOutcome(
   groundTruth: GroundTruth,
   selectedTarget: string | null,
   error: string | undefined,
-): ModeRecord["outcome"] {
+): ExperimentOutcome {
   const expectedNoSelectionError =
     !error ||
     error.includes("Could not recover action") ||
@@ -140,9 +111,7 @@ for (const mode of ["plain", "similarity-only", "confidence-gated"] as const) {
       const key = `mode-${mode}-${scenarioId}`;
       await page.goto("/?scenario=original");
       const scenario = await readScenario(page, scenarioId);
-      const originalCheckout = scenario.locatorStrategy === "id"
-        ? page.locator("#checkout-action")
-        : page.getByRole("button", { name: "Checkout", exact: true });
+      const originalCheckout = originalCheckoutLocator(page, scenario.locatorStrategy);
       await healingClick({ key, locator: originalCheckout, mode });
       await expect(page.locator("#status")).toHaveText("Checkout opened.");
 
@@ -158,10 +127,7 @@ for (const mode of ["plain", "similarity-only", "confidence-gated"] as const) {
         const runtimeMs = Number((performance.now() - startedAt).toFixed(3));
         captured.restore();
 
-        const selectedTarget = await page.locator("body").getAttribute("data-selected-target");
-        const selectedEffect = selectedTarget
-          ? await page.locator("#status").textContent()
-          : null;
+        const { selectedTarget, selectedEffect } = await readSelection(page);
         const decision = captured.getDecision();
         const record: ModeRecord = {
           mode,
@@ -185,7 +151,7 @@ for (const mode of ["plain", "similarity-only", "confidence-gated"] as const) {
     await writeModeResults(mode, records);
 
     for (const record of records) {
-      expect(["correct-repair", "incorrect-repair", "missed-repair", "correct-abstention", "unexpected-error"]).toContain(record.outcome);
+      expect(experimentOutcomes).toContain(record.outcome);
       if (record.outcome === "correct-repair" || record.outcome === "incorrect-repair") {
         if (mode !== "plain") {
           expect(record.score).not.toBeNull();

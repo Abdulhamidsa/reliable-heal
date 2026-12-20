@@ -1,23 +1,20 @@
 import { mkdir, readFile, writeFile } from "node:fs/promises";
 import { dirname, resolve } from "node:path";
-import { test, expect, type Page } from "@playwright/test";
+import { test, expect } from "@playwright/test";
 import {
   healingClick,
   scoreFingerprintSimilarity,
   type ElementFingerprint,
 } from "../src/index.js";
-
-type GroundTruth = {
-  validReplacementExists: boolean;
-  intendedTargetId: string | null;
-};
-
-type ScenarioMetadata = {
-  id: string;
-  label: string;
-  locatorStrategy?: "id" | "role";
-  groundTruth: GroundTruth;
-};
+import {
+  experimentOutcomes,
+  mutationScenarioIds,
+  originalCheckoutLocator,
+  readScenario,
+  readSelection,
+  type ExperimentOutcome,
+  type GroundTruth,
+} from "./helpers/experiment.js";
 
 type EvaluationRecord = {
   scenarioId: string;
@@ -27,39 +24,11 @@ type EvaluationRecord = {
   selectedEffect: string | null;
   selectionSource: "recovery" | "direct-locator" | "none";
   score: number | null;
-  outcome: "correct-repair" | "incorrect-repair" | "missed-repair" | "correct-abstention" | "unexpected-error";
+  outcome: ExperimentOutcome;
   error?: string;
 };
 
-const mutationScenarioIds = [
-  "text-only",
-  "id-only",
-  "combined-id-text",
-  "dom-restructuring",
-  "misleading-similar",
-  "duplicate-similar-attributes",
-  "incorrect-action-decoy",
-  "missing-target",
-  "accessibility-change",
-  "combined-mutations",
-];
-
 const evaluationRecords: EvaluationRecord[] = [];
-
-async function readScenario(page: Page, scenarioId: string): Promise<ScenarioMetadata> {
-  return page.evaluate((id: string) => {
-    const allScenarios = (globalThis as typeof globalThis & {
-      RELIABLE_HEAL_SCENARIOS: Record<string, ScenarioMetadata>;
-    }).RELIABLE_HEAL_SCENARIOS;
-    const scenario = allScenarios[id];
-    return {
-      id: scenario.id,
-      label: scenario.label,
-      locatorStrategy: scenario.locatorStrategy || "role",
-      groundTruth: scenario.groundTruth,
-    };
-  }, scenarioId);
-}
 
 function captureRecoveryScore(key: string): {
   getScore: () => number | null;
@@ -87,7 +56,7 @@ function classifyOutcome(
   groundTruth: GroundTruth,
   selectedTarget: string | null,
   error: string | undefined,
-): EvaluationRecord["outcome"] {
+): ExperimentOutcome {
   const isIntentionalAbstention = !error || error.includes("Could not recover action");
   if (error && !isIntentionalAbstention) {
     return "unexpected-error";
@@ -114,9 +83,7 @@ test.describe("controlled mutation evaluation", () => {
       const key = `mutation-${scenarioId}`;
       await page.goto("/?scenario=original");
       const scenario = await readScenario(page, scenarioId);
-      const originalCheckout = scenario.locatorStrategy === "id"
-        ? page.locator("#checkout-action")
-        : page.getByRole("button", { name: "Checkout", exact: true });
+      const originalCheckout = originalCheckoutLocator(page, scenario.locatorStrategy);
       await healingClick({ key, locator: originalCheckout });
       await expect(page.locator("#status")).toHaveText("Checkout opened.");
 
@@ -138,10 +105,7 @@ test.describe("controlled mutation evaluation", () => {
 
       // Capture selection from the page's independent action instrumentation,
       // before making any assertion about the evaluation classification.
-      const selectedTarget = await page.locator("body").getAttribute("data-selected-target");
-      const selectedEffect = selectedTarget
-        ? await page.locator("#status").textContent()
-        : null;
+      const { selectedTarget, selectedEffect } = await readSelection(page);
       const score = captured.getScore();
       const selectionSource = selectedTarget
         ? score === null ? "direct-locator" : "recovery"
@@ -166,7 +130,7 @@ test.describe("controlled mutation evaluation", () => {
       if (selectionSource === "recovery") {
         expect(score).not.toBeNull();
       }
-      expect(["correct-repair", "incorrect-repair", "missed-repair", "correct-abstention", "unexpected-error"]).toContain(outcome);
+      expect(experimentOutcomes).toContain(outcome);
     });
   }
 });
